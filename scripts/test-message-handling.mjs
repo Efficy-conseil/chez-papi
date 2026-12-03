@@ -243,6 +243,41 @@ for (const [status, fields, expectedCalendar] of [
   }
 }
 
+// Facturation : aucune action sur le calendrier, valeur contrôlée, et
+// « À facturer » posé à la fin de l'événement sans écraser une valeur saisie.
+for (const [status, billing, fields, expectedBilling, expectedCalendar] of [
+  ['Événement confirmé', '', { facturation: 'Acompte reçu' }, 'Acompte reçu', 0],
+  ['Événement terminé', 'À facturer', { facturation: 'Payé' }, 'Payé', 0],
+  ['Événement terminé', 'Payé', { facturation: '' }, '', 0],
+  ['Événement confirmé', '', { statut: 'Événement terminé' }, 'À facturer', 1],
+  ['Événement confirmé', 'Acompte reçu', { statut: 'Événement terminé' }, 'Acompte reçu', 1],
+  ['Événement confirmé', '', { statut: 'Événement terminé', facturation: 'Payé' }, 'Payé', 1],
+  ['Événement terminé', '', { notes: 'Ancien dossier' }, '', 1],
+  ['Devis envoyé', '', { statut: 'Événement confirmé' }, '', 1],
+  ['Événement confirmé', 'Acompte reçu', { statut: 'Perdu / Sans suite' }, 'Acompte reçu', 1]
+]) {
+  const headers = ['id_demande', 'statut', 'notes', 'facturation', 'derniere_modification'];
+  const row = ['TEST-A', status, '', billing, ''];
+  let calendarCalls = 0;
+  backend.getSheet = () => ({
+    getLastColumn: () => headers.length,
+    getRange(line, column) {
+      return {
+        getValues: () => [line === 1 ? headers : row],
+        getValue: () => row[column - 1],
+        setValue(value) { row[column - 1] = value; }
+      };
+    }
+  });
+  backend.syncCalendarEvent = () => calendarCalls++;
+  const result = backend.updateRowById('TEST-A', fields);
+  const label = JSON.stringify({ status, billing, fields });
+  assert.equal(row[3], expectedBilling, label);
+  assert.equal(calendarCalls, expectedCalendar, label);
+  if (expectedBilling === 'À facturer') assert.equal(result.fields.facturation, 'À facturer', label);
+  assert.throws(() => backend.updateRowById('TEST-A', { facturation: 'Inconnu' }), /Facturation invalide/);
+}
+
 // Backend réel : « Marquer comme traité » passe en lu uniquement les e-mails
 // de la demande classés dans Historique_Email.
 {

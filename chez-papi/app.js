@@ -472,6 +472,87 @@ function generateStatusSelectHtml(e, extraClass = '') {
   </select>`;
 }
 
+// ── FACTURATION ──
+// Suivi indépendant du statut : il ne touche ni Google Agenda, ni le chiffre d'affaires, ni les listes.
+
+const BILLING_STATES = ['Acompte reçu', 'À facturer', 'Facture envoyée', 'Payé'];
+const BILLING_EVENT_STATUSES = ['Événement confirmé', 'Événement terminé'];
+const BILLING_TO_COLLECT = ['Acompte reçu', 'À facturer', 'Facture envoyée'];
+
+const BILLING_LABEL = {
+  '': 'Facturation…',
+  'Acompte reçu': '💰 Acompte reçu',
+  'À facturer': '🧾 À facturer',
+  'Facture envoyée': '📨 Facture envoyée',
+  'Payé': '✔️ Payé'
+};
+
+const BILLING_PILL = {
+  '': 'pill-empty',
+  'Acompte reçu': 'pill-blue',
+  'À facturer': 'pill-orange',
+  'Facture envoyée': 'pill-gold',
+  'Payé': 'pill-green'
+};
+
+function billingState(e) {
+  const value = String(e?.facturation || '').trim();
+  return BILLING_STATES.includes(value) ? value : '';
+}
+
+// Le champ n'apparaît qu'à partir de la confirmation, mais une valeur déjà saisie
+// reste visible si l'événement est ensuite annulé (acompte à ne pas oublier).
+function isBillingVisible(statut, facturation) {
+  return BILLING_EVENT_STATUSES.includes(statut) || !!facturation;
+}
+
+function isToCollect(e) {
+  return e?.statut === 'Événement terminé' && BILLING_TO_COLLECT.includes(billingState(e));
+}
+
+function generateBillingSelectHtml(e) {
+  const current = billingState(e);
+  if (!isBillingVisible(e.statut, current)) return '';
+  const options = ['', ...BILLING_STATES].map(state =>
+    `<option value="${escAttr(state)}"${state === current ? ' selected' : ''}>${safeText(BILLING_LABEL[state])}</option>`
+  ).join('');
+  return `<select class="pill billing-select ${BILLING_PILL[current]}" data-id="${escAttr(eventId(e))}" title="Facturation" aria-label="Facturation" onchange="updateEventBilling(this)" onclick="event.stopPropagation()">
+    ${options}
+  </select>`;
+}
+
+async function updateEventBilling(selectEl) {
+  const idDemande = String(selectEl?.dataset?.id || '').trim();
+  if (!idDemande) {
+    showNotification('Demande introuvable', 'error');
+    return;
+  }
+  const facturation = selectEl.value;
+  selectEl.disabled = true;
+  try {
+    const result = await SheetsAPI.update(idDemande, { facturation });
+    if (!result.success) throw new Error(result.error || 'inconnue');
+    const row = appData.find(e => eventId(e) === idDemande);
+    if (row) Object.assign(row, result.fields || {}, { facturation });
+    renderAll();
+    const modal = document.getElementById('kpi-modal');
+    if (modal.style.display === 'flex' && modal.dataset.type === 'encaisser') showKpiModal('encaisser');
+    showNotification('Facturation mise à jour', 'success');
+    broadcastSync();
+  } catch (err) {
+    const row = appData.find(e => eventId(e) === idDemande);
+    selectEl.value = billingState(row);
+    selectEl.disabled = false;
+    showNotification('Facturation non enregistrée : ' + (err.message || 'erreur réseau'), 'error');
+  }
+}
+
+function syncBillingRow(form) {
+  const row = document.getElementById('billing-row');
+  if (!row || !form) return;
+  row.style.display = isBillingVisible(form.elements['statut'].value, form.elements['facturation'].value) ? '' : 'none';
+}
+
 function normalizeFrenchPhone(phone) {
   return phoneEntries(phone).map(entry => entry.display).join(' / ');
 }
@@ -1390,7 +1471,7 @@ async function completePastConfirmedEvents(rows) {
         statut: 'Événement terminé'
       });
       if (result.success) {
-        event.statut = 'Événement terminé';
+        Object.assign(event, result.fields || {}, { statut: 'Événement terminé' });
         return true;
       }
     } catch (err) {
@@ -1702,6 +1783,7 @@ function renderDashboard() {
   set('kpi-attente-val',     enAttenteReponse.length || '—');
   set('kpi-messages-val',    messagesRecus.length || '—');
   set('kpi-leads-val',       nouveaux.length || '—');
+  set('kpi-encaisser-val',   appData.filter(isToCollect).length || '—');
 
   // Dernières demandes
   const allNewDemandes = appData
@@ -1973,7 +2055,7 @@ function renderClients() {
   }
 
   container.innerHTML = prestations.map(e => {
-    const pill   = generateStatusSelectHtml(e);
+    const pill   = generateStatusSelectHtml(e) + generateBillingSelectHtml(e);
     const contact = e.telephone ? formatContact(e.telephone) : '';
     const email   = e.email_client ? formatContact(e.email_client) : '';
     const contactLine = [contact, email].filter(v => v && v !== '—').join(' · ');
@@ -1991,7 +2073,7 @@ function renderClients() {
     return `<div class="prestation-card">
       <div class="pc-header" onclick="openEventModal(${e._row})" style="cursor:pointer">
         <div class="pc-line1">${clientMessageStar(e)}<strong>${safeText(e.nom_client)}</strong> · ${safeText(eventSummary(e))} · <em>${safeText(formatEventDateTime(e))}</em></div>
-        <div class="pc-line2">${safeText(eventSummary(e))} &nbsp;${pill}</div>
+        <div class="pc-line2"><span>${safeText(eventSummary(e))}</span>${pill}</div>
         ${contactLine ? `<div class="pc-contact">${contactLine}</div>` : ''}
         ${linksLine ? `<div onclick="event.stopPropagation()">${linksLine}</div>` : ''}
       </div>
@@ -2106,6 +2188,7 @@ function getFilteredHistorique() {
   const sCouverts = document.getElementById('hist-search-couverts')?.value.toLowerCase();
   const sBudget   = document.getElementById('hist-search-budget')?.value.toLowerCase();
   const sStatut   = document.getElementById('hist-search-statut')?.value.toLowerCase();
+  const sFacturation = document.getElementById('hist-search-facturation')?.value.toLowerCase();
   const sEmail    = document.getElementById('hist-search-email')?.value.toLowerCase();
   const sContact  = document.getElementById('hist-search-contact')?.value.toLowerCase();
   const sNotes    = document.getElementById('hist-search-notes')?.value.toLowerCase();
@@ -2118,6 +2201,7 @@ function getFilteredHistorique() {
     if (sCouverts && !String(e.nb_convives || '').toLowerCase().includes(sCouverts)) return false;
     if (sBudget   && !formatBudget(e.budget_estime).toLowerCase().includes(sBudget)) return false;
     if (sStatut   && !String(e.statut || '').toLowerCase().includes(sStatut)) return false;
+    if (sFacturation && !billingState(e).toLowerCase().includes(sFacturation)) return false;
     if (sEmail    && !String(e.email_client || '').toLowerCase().includes(sEmail)) return false;
     if (sContact  && !String(e.telephone || '').toLowerCase().includes(sContact)) return false;
     if (sNotes    && !String(e.notes || '').toLowerCase().includes(sNotes)) return false;
@@ -2134,7 +2218,7 @@ function renderHistorique() {
   if (sub) sub.textContent = `${events.length} demande${events.length > 1 ? 's' : ''}`;
 
   if (!events.length) {
-    tbody.innerHTML = '<tr><td colspan="10" class="tbl-empty">Aucune demande</td></tr>';
+    tbody.innerHTML = '<tr><td colspan="11" class="tbl-empty">Aucune demande</td></tr>';
     syncHistoriqueScrollbars();
     return;
   }
@@ -2158,6 +2242,7 @@ function renderHistorique() {
       <td title="${escAttr(convivesText)}">${safeText(convivesText)}</td>
       <td title="${escAttr(budgetText)}">${safeText(budgetText)}</td>
       <td>${generateStatusSelectHtml(e)}</td>
+      <td>${generateBillingSelectHtml(e) || '—'}</td>
       <td title="${escAttr(emailText)}">${e.email_client ? formatContact(e.email_client) : '—'}</td>
       <td title="${escAttr(phoneText)}">${e.telephone ? formatContact(e.telephone) : '—'}</td>
       <td title="${escAttr(notes)}">${safeText(notesTrunc)}</td>
@@ -2196,7 +2281,7 @@ function exportHistoriqueCSV() {
   const rows = getFilteredHistorique();
   const BOM  = '\uFEFF';
   const esc  = v => '"' + String(v || '').replace(/"/g, '""') + '"';
-  const headers = ['ID Demande','Date Réception','Canal','Client','Téléphone','Email','Type','Date Événement','Heure Événement','Convives','Lieu','Budget','Statut','Message','Email Origine','Notes','Dossier Drive','Dernière Modification'];
+  const headers = ['ID Demande','Date Réception','Canal','Client','Téléphone','Email','Type','Date Événement','Heure Événement','Convives','Lieu','Budget','Statut','Message','Email Origine','Notes','Dossier Drive','Dernière Modification','Facturation'];
   const lines = [headers.join(';')].concat(rows.map(e => [
     e.id_demande || '',
     e.date_reception || '',
@@ -2215,7 +2300,8 @@ function exportHistoriqueCSV() {
     e.url_email_origine || '',
     e.notes || '',
     e.url_dossier_drive || '',
-    e.derniere_modification || ''
+    e.derniere_modification || '',
+    billingState(e)
   ].map(esc).join(';')));
   const blob = new Blob([BOM + lines.join('\r\n')], { type: 'text/csv;charset=utf-8;' });
   const a    = document.createElement('a');
@@ -2659,6 +2745,7 @@ function openEventModal(rowIndex = null) {
   }
 
   syncReadOnlyFieldStyles(form);
+  syncBillingRow(form);
 
   const btnDel = document.getElementById('btn-delete-event');
   if (btnDel) btnDel.style.display = rowIndex ? 'block' : 'none';
@@ -2741,6 +2828,7 @@ document.getElementById('event-modal').addEventListener('click', e => {
 
 // Vérification conflit de date
 document.getElementById('event-form').addEventListener('change', e => {
+  if (e.target.name === 'statut' || e.target.name === 'facturation') syncBillingRow(e.currentTarget);
   if (e.target.name === 'date_evenement') {
     const dateKey = dateInputKey(e.target.value);
     if (dateKey) {
@@ -3073,6 +3161,7 @@ document.getElementById('event-form').addEventListener('submit', async e => {
     data = changedFormFields(initialFormValuesStr, data);
   } else {
     delete data.id_demande;
+    if (!data.facturation) delete data.facturation;
     data.date_reception = data.date_reception || localDateTimeInputValue();
     data.canal = data.canal || 'Saisie manuelle';
   }
@@ -3093,7 +3182,7 @@ document.getElementById('event-form').addEventListener('submit', async e => {
       if (result.success) {
         if (row) {
           const entersWaitingResponse = data.statut === WAITING_RESPONSE_STATUS && row.statut !== WAITING_RESPONSE_STATUS;
-          Object.assign(row, data);
+          Object.assign(row, data, result.fields || {});
           row.derniere_modification = new Date().toISOString();
           if (entersWaitingResponse) row.en_attente_reponse_depuis = new Date().toISOString();
 
@@ -3532,6 +3621,20 @@ function showKpiModal(type) {
         <td style="overflow:visible; max-width:none;">${generateStatusSelectHtml(e)}</td>
       </tr>`;
     }).join('') : '<tr><td colspan="4" class="tbl-empty">Aucun événement signé</td></tr>';
+  }
+  else if (type === 'encaisser') {
+    title.textContent = 'À encaisser';
+    const evts = appData.filter(isToCollect).sort(compareEventDatesAsc);
+
+    thead.innerHTML = '<tr><th style="width:22%">Date</th><th style="width:28%">Client</th><th style="width:18%">Budget</th><th style="width:32%">Facturation</th></tr>';
+    tbody.innerHTML = evts.length ? evts.map(e => {
+      return `<tr style="cursor:pointer" onclick="document.getElementById('kpi-modal').style.display='none'; openEventModal(${e._row})">
+        <td>${safeText(formatEventDateTime(e) || 'À dét.')}</td>
+        <td><strong>${safeText(e.nom_client)}</strong></td>
+        <td>${safeText(formatBudget(e.budget_estime))}</td>
+        <td style="overflow:visible; max-width:none;">${generateBillingSelectHtml(e)}</td>
+      </tr>`;
+    }).join('') : '<tr><td colspan="4" class="tbl-empty">Rien à encaisser</td></tr>';
   }
 
   document.getElementById('kpi-modal').style.display = 'flex';

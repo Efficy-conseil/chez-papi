@@ -86,6 +86,15 @@ Les valeurs affichées sont :
 
 Les anciennes variantes connues, par exemple `Nouveau`, `Contacté`, `Signé`, `Prestation en cours` ou `Sans suite`, sont converties vers ces valeurs. Un statut vide devient `Nouvelle demande`.
 
+### 4.2.1 Facturation
+
+Le champ `facturation` est indépendant du statut. Ses valeurs sont : vide, `Acompte reçu`, `À facturer`, `Facture envoyée` et `Payé`.
+
+- Le menu est visible pour un `Événement confirmé` ou `Événement terminé`, ou dès qu'une valeur existe (un acompte reste visible après une annulation).
+- Il est modifiable dans la fiche, `Événements confirmés`, `Historique` et la fenêtre `À encaisser`.
+- Le modifier ne change ni le statut, ni Google Agenda, ni le chiffre d'affaires.
+- Quand un événement passe en `Événement terminé` sans valeur, le backend inscrit `À facturer`. Les événements déjà terminés restent vides.
+
 ### 4.3 Déduplication d'affichage
 
 - Les lignes partageant le même `id_demande` sont dédupliquées.
@@ -171,7 +180,7 @@ Une demande `Événement confirmé` dont la date de fin est passée est automati
 
 ### 5.2 Indicateurs cliquables
 
-Sept indicateurs sont affichés dans une seule rangée fluide, dans cet ordre :
+Huit indicateurs sont affichés, dans cet ordre :
 
 - nouvelles demandes ;
 - messages reçus à traiter ;
@@ -179,11 +188,14 @@ Sept indicateurs sont affichés dans une seule rangée fluide, dans cet ordre :
 - demandes à rappeler ;
 - devis à préparer ;
 - demandes en attente de réponse ;
-- événements confirmés.
+- événements confirmés ;
+- à encaisser.
 
-Les cartes conservent une largeur stable (155 px), ne s'étirent pas pour remplir l'espace restant et reviennent automatiquement à la ligne lorsque la largeur disponible est insuffisante. À partir de 1200 px de large, elles peuvent se resserrer jusqu'à 128 px afin que les sept tiennent sur une seule ligne, notamment sur un écran de 1280 px.
+Les cartes occupent deux lignes de quatre à partir de 768 px de large, et quatre lignes de deux sur téléphone.
 
-Chaque indicateur ouvre une fenêtre détaillée. Les six indicateurs de demandes conservent la même fenêtre, dont les lignes ouvrent la fiche et permettent de modifier directement le statut. `Vocaux à écouter` ouvre sa fenêtre dédiée. Le détail `À rappeler` affiche également le téléphone ; le détail `En attente de réponse` affiche la colonne `Depuis` avec le nombre de jours écoulés depuis la proposition d'appel ; le nombre est mis en évidence à partir de sept jours. Le détail `Messages reçus` regroupe les demandes dont `relance_a_traiter` est vrai, les trie par date de dernier message décroissante et affiche le dernier message enregistré en entier, sans remplacer leur statut commercial. Le détail `Devis à préparer` affiche le budget.
+`À encaisser` compte les événements terminés en `Acompte reçu`, `À facturer` ou `Facture envoyée`. Sa fenêtre permet de modifier directement la facturation ; le budget y est masqué sur téléphone.
+
+Chaque indicateur ouvre une fenêtre détaillée. Les sept indicateurs de demandes conservent la même fenêtre, dont les lignes ouvrent la fiche et permettent de modifier directement le statut (la facturation pour `À encaisser`). `Vocaux à écouter` ouvre sa fenêtre dédiée. Le détail `À rappeler` affiche également le téléphone ; le détail `En attente de réponse` affiche la colonne `Depuis` avec le nombre de jours écoulés depuis la proposition d'appel ; le nombre est mis en évidence à partir de sept jours. Le détail `Messages reçus` regroupe les demandes dont `relance_a_traiter` est vrai, les trie par date de dernier message décroissante et affiche le dernier message enregistré en entier, sans remplacer leur statut commercial. Le détail `Devis à préparer` affiche le budget.
 
 Dans `Messages reçus`, le texte conserve ses retours à la ligne et défile verticalement dans une zone de hauteur limitée, accessible au clavier. Une colonne `Actions` propose `Marquer comme traité` pour chaque ligne. Pour une fiche au statut `À vérifier`, elle propose également `Rattacher à une demande`, qui ouvre directement la comparaison et la sélection de destination existantes sans imposer l'ouverture préalable de la fiche. Lire, sélectionner ou faire défiler le texte, changer le statut ou cliquer sur une action n'ouvre pas la fiche ; le clic sur la date ou le client conserve l'accès à la fiche. Sur mobile, chaque ligne se présente en bloc avec ses libellés, le message occupant toute la largeur.
 
@@ -252,7 +264,7 @@ Un clic sur la carte ouvre la fiche. Les clics sur coordonnées, liens ou statut
 - Affiche uniquement les événements `Événement confirmé` non passés.
 - Trie les prestations par date croissante.
 - Affiche client, résumé, date, statut, coordonnées, liens Gmail/Drive et l'étoile de nouveau message lorsqu'elle s'applique.
-- Permet l'ouverture de la fiche et le changement rapide de statut.
+- Permet l'ouverture de la fiche et le changement rapide de statut et de facturation.
 
 Chaque prestation possède une liste de tâches. Cette fonctionnalité devra être réévaluée ultérieurement selon l'usage réel du client :
 
@@ -293,6 +305,7 @@ La liste contient toutes les demandes, pas seulement les dossiers terminés. Les
 - couverts ;
 - budget ;
 - statut ;
+- facturation ;
 - email ;
 - téléphone ;
 - notes.
@@ -317,7 +330,7 @@ Les filtres exercice et trimestre sont actuellement figés sur 2026. Ils devront
 - Exporte uniquement les lignes correspondant aux filtres actifs.
 - Utilise le séparateur `;`, des valeurs entre guillemets et un BOM UTF-8.
 - Nomme le fichier avec la date d'export.
-- Inclut les champs visibles et des champs supplémentaires : identifiant, réception, canal, message original, URL Gmail, URL Drive et dernière modification.
+- Inclut les champs visibles et des champs supplémentaires : identifiant, réception, canal, message original, URL Gmail, URL Drive, dernière modification et facturation (dernière colonne).
 
 ### 9.4 Statistiques
 
@@ -355,6 +368,7 @@ Les dates de réception absentes sont signalées sans modifier les données de p
 ### 10.2 Champs du mode rapide
 
 - statut ;
+- facturation, selon la règle 4.2.1 ;
 - nom client, obligatoire ;
 - date de l'événement, obligatoire ;
 - heure ;
@@ -439,6 +453,7 @@ La fiche en cours d'édition est exclue de cette comparaison.
 - Met à jour localement l'affichage après succès puis recharge les données.
 - Si la date change, l'agenda se positionne sur le nouveau mois.
 - Les champs techniques absents du formulaire ne doivent pas être effacés.
+- Sur téléphone, `Annuler` et `Enregistrer` occupent leur propre ligne et restent entièrement visibles.
 
 ### 10.9 Suppression
 
@@ -517,7 +532,8 @@ La fiche en cours d'édition est exclue de cette comparaison.
 - [ ] Déduplication par identifiant.
 - [ ] Dates françaises, plages, années seules et heures.
 - [ ] Cinq sections de navigation sur ordinateur et mobile.
-- [ ] Sept indicateurs dans une rangée fluide, de largeur stable, avec retour automatique à la ligne et fenêtres détaillées.
+- [ ] Huit indicateurs : deux lignes de quatre sur ordinateur, quatre lignes de deux sur téléphone, et fenêtres détaillées.
+- [ ] Facturation : affichage selon le statut, modification dans les quatre vues, `À facturer` automatique et compteur `À encaisser`.
 - [ ] Dernières demandes, demandes en cours et événements confirmés de l'accueil.
 - [ ] Recherche globale : dossiers clos, indices combinés, accents, dates et téléphones, extraits, ouverture de fiche au clavier, affichage mobile, effacement, pagination et actualisation.
 - [ ] Messages vocaux : compteur d'accueil, fenêtre dédiée cohérente avec les fenêtres KPI, état vide compact, boîte Gmail métier uniquement, liste des non-lus, transcription OVH, lecture MP3 à la demande et affichage mobile.

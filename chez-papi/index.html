@@ -27,7 +27,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,400;0,500;0,700;1,400;1,500&family=Lato:wght@300;400;700&display=swap" rel="stylesheet">
 
-<link rel="stylesheet" href="styles.css?v=2.55">
+<link rel="stylesheet" href="styles.css?v=2.56">
 </head>
 
 <body>
@@ -273,6 +273,10 @@
     <span class="kpi-label">Événements confirmés</span>
     <span class="kpi-val" id="kpi-confirmes-val">—</span>
   </button>
+  <button type="button" class="kpi-card" onclick="showKpiModal('encaisser')">
+    <span class="kpi-label">À encaisser</span>
+    <span class="kpi-val" id="kpi-encaisser-val">—</span>
+  </button>
 </div>
 
 <div class="ornement">· · ·</div>
@@ -416,7 +420,7 @@
   <thead>
   <tr>
     <th>Date</th><th>Client</th><th>Type</th><th>Lieu</th>
-    <th>Couverts</th><th>Budget</th><th>Statut</th>
+    <th>Couverts</th><th>Budget</th><th>Statut</th><th>Facturation</th>
     <th>Email</th><th>Contact</th><th>Notes</th>
   </tr>
   <tr class="hist-search-row">
@@ -427,12 +431,13 @@
     <th><input type="text" id="hist-search-couverts" placeholder="Recherche..." onkeyup="renderHistorique()" class="tbl-search"></th>
     <th><input type="text" id="hist-search-budget" placeholder="Recherche..." onkeyup="renderHistorique()" class="tbl-search"></th>
     <th><input type="text" id="hist-search-statut" placeholder="Recherche..." onkeyup="renderHistorique()" class="tbl-search"></th>
+    <th><input type="text" id="hist-search-facturation" placeholder="Recherche..." onkeyup="renderHistorique()" class="tbl-search"></th>
     <th><input type="text" id="hist-search-email" placeholder="Recherche..." onkeyup="renderHistorique()" class="tbl-search"></th>
     <th><input type="text" id="hist-search-contact" placeholder="Recherche..." onkeyup="renderHistorique()" class="tbl-search"></th>
     <th><input type="text" id="hist-search-notes" placeholder="Recherche..." onkeyup="renderHistorique()" class="tbl-search"></th>
   </tr>
   </thead>
-  <tbody id="historique-tbody"><tr><td colspan="10" class="tbl-empty">Chargement…</td></tr></tbody>
+  <tbody id="historique-tbody"><tr><td colspan="11" class="tbl-empty">Chargement…</td></tr></tbody>
   </table>
   </div>
   </div>
@@ -553,6 +558,16 @@
 <option value="Refusé / Complet">⛔ Refusé / Complet</option>
 </select>
 </div>
+<div class="form-row status-row billing-row" id="billing-row" style="display:none;">
+<label>Facturation</label>
+<select name="facturation">
+<option value="">—</option>
+<option value="Acompte reçu">💰 Acompte reçu</option>
+<option value="À facturer">🧾 À facturer</option>
+<option value="Facture envoyée">📨 Facture envoyée</option>
+<option value="Payé">✔️ Payé</option>
+</select>
+</div>
 </div>
 
 <!-- ── Champs toujours visibles (mode rapide) ── -->
@@ -671,10 +686,10 @@
 <a href="#" id="form-toggle-link" onclick="toggleFormMode(event)" style="font-size:12px;color:var(--gold);text-decoration:none;border-bottom:1px solid var(--gold-lt);">Compléter la fiche →</a>
 </div>
 
-<div class="modal-ft" style="justify-content:space-between; display:flex; gap:10px;">
+<div class="modal-ft event-modal-ft">
 <button type="button" class="btn-danger" id="btn-delete-event" style="display:none;" onclick="deleteCurrentEvent()">Supprimer</button>
 <button type="button" class="btn-secondary" id="btn-attach-demand" style="display:none;" onclick="openDemandMergeModal()">Rattacher à une demande</button>
-<div style="display:flex;gap:10px;margin-left:auto;">
+<div class="event-modal-main-actions">
 <button type="button" class="btn-secondary" onclick="closeEventModal()">Annuler</button>
 <button type="submit" class="btn-primary">Enregistrer</button>
 </div>
@@ -744,7 +759,7 @@
 
 <script src="statistics.js?v=1.0"></script>
 <script src="search.js?v=1.0"></script>
-<script src="app.js?v=2.56"></script>
+<script src="app.js?v=2.57"></script>
 
 <!-- ── BOTTOM NAVIGATION (mobile uniquement) ── -->
 <nav class="bottom-nav" id="bottom-nav">

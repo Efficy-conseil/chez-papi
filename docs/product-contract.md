@@ -58,6 +58,7 @@ Champs métier principaux :
 - `url_email_origine`
 - `notes`
 - `url_dossier_drive`
+- `facturation`
 - `derniere_modification`
 
 Champs techniques :
@@ -88,6 +89,14 @@ Champs techniques :
 Lorsqu'une demande passe à `En attente de réponse`, le backend renseigne `en_attente_reponse_depuis`. Cette date est conservée tant que le statut ne quitte pas puis ne réintègre pas cet état ; elle sert au dashboard pour compter les jours sans réponse et signaler une relance à partir de sept jours.
 
 `À vérifier` identifie une fiche qui demande une validation humaine, notamment lorsqu'un message qualifié comme suivi ne peut être rattaché à aucune demande existante et que le statut proposé par l'IA est absent ou invalide. Le frontend l'affiche avec un point d'interrogation visible.
+
+## Facturation
+
+Valeurs autorisées de `facturation` : vide, `Acompte reçu`, `À facturer`, `Facture envoyée`, `Payé`. Toute autre valeur est refusée.
+
+- Le champ est indépendant du statut et tenu uniquement depuis le dashboard : un suivi Make ne le modifie jamais.
+- Une écriture limitée à `facturation` ne consulte ni ne modifie Google Calendar.
+- Le passage à `Événement terminé` inscrit `À facturer` si le champ est vide ; une valeur existante est conservée.
 
 ## Dates
 

@@ -59,6 +59,15 @@ const ALLOWED_STATUSES = [
   "Refusé / Complet"
 ];
 
+// Suivi de facturation saisi dans le dashboard, indépendant du statut.
+const ALLOWED_BILLING_STATES = [
+  "",
+  "Acompte reçu",
+  "À facturer",
+  "Facture envoyée",
+  "Payé"
+];
+
 const ALLOWED_CHANNELS = [
   "Téléphone",
   "Email",
@@ -110,6 +119,7 @@ const ALLOWED_FIELDS = [
   "nb_relances_client",
   "relance_a_traiter",
   "en_attente_reponse_depuis",
+  "facturation",
   "derniere_modification"
 ];
 
@@ -122,7 +132,8 @@ const SCHEMA_HEADERS = [
   "nb_relances_client",
   "relance_a_traiter",
   "en_attente_reponse_depuis",
-  "make_operation_log"
+  "make_operation_log",
+  "facturation"
 ];
 
 const KEY_MAP = {
@@ -189,6 +200,8 @@ const KEY_MAP = {
   "Relance À Traiter": "relance_a_traiter",
   "en_attente_reponse_depuis": "en_attente_reponse_depuis",
   "En Attente Réponse Depuis": "en_attente_reponse_depuis",
+  "facturation": "facturation",
+  "Facturation": "facturation",
   "make_operation_log": "make_operation_log",
   "Make Operation Log": "make_operation_log",
   "derniere_modification": "derniere_modification",
@@ -1254,10 +1267,17 @@ function updateRowById(idDemande, fields) {
   const clean = sanitizeFields(fields || {}, true);
   const isStatusOnlyUpdate = Object.keys(clean).length === 1 && clean.statut !== undefined;
   const isFollowupOnlyUpdate = Object.keys(clean).length === 1 && clean.relance_a_traiter !== undefined;
+  const isBillingOnlyUpdate = Object.keys(clean).length === 1 && clean.facturation !== undefined;
   const statusColumn = headers.findIndex(function(h) { return canonicalKey(h) === "statut"; }) + 1;
   const currentStatus = statusColumn > 0 ? String(sheet.getRange(found.rowIndex, statusColumn).getValue() || '').trim() : '';
   if (clean.statut === "En attente de réponse" && currentStatus !== "En attente de réponse") {
     clean.en_attente_reponse_depuis = new Date();
+  }
+  // Fin de prestation : rien n'est oublié si la facturation n'a pas été commencée.
+  if (clean.statut === "Événement terminé" && currentStatus !== "Événement terminé" && !clean.facturation) {
+    const billingColumn = headers.findIndex(function(h) { return canonicalKey(h) === "facturation"; }) + 1;
+    const currentBilling = billingColumn > 0 ? String(sheet.getRange(found.rowIndex, billingColumn).getValue() || '').trim() : '';
+    if (billingColumn > 0 && !currentBilling) clean.facturation = "À facturer";
   }
   
   clean.derniere_modification = new Date();
@@ -1270,13 +1290,14 @@ function updateRowById(idDemande, fields) {
       cell.setValue(clean[key]);
     }
   });
-  if (!isStatusOnlyUpdate && !isFollowupOnlyUpdate) {
+  if (!isStatusOnlyUpdate && !isFollowupOnlyUpdate && !isBillingOnlyUpdate) {
     applyDefaultRowHeight(sheet, found.rowIndex);
   }
 
+  // La facturation ne concerne pas le calendrier : la modifier ne doit jamais toucher l'événement.
   // Le marquage d'un message ne change aucune donnée de l'événement calendrier.
   // Un changement de statut entre deux états non confirmés ne le concerne pas non plus.
-  const requiresCalendarSync = !isFollowupOnlyUpdate && (!isStatusOnlyUpdate || isConfirmedStatus(currentStatus) || isConfirmedStatus(clean.statut));
+  const requiresCalendarSync = !isFollowupOnlyUpdate && !isBillingOnlyUpdate && (!isStatusOnlyUpdate || isConfirmedStatus(currentStatus) || isConfirmedStatus(clean.statut));
   if (requiresCalendarSync) {
     SpreadsheetApp.flush();
     try {
@@ -1640,7 +1661,7 @@ function mergeDemandRecords(sourceIdDemande, targetIdDemande) {
   const fillIfMissing = [
     'nom_client', 'telephone', 'email_client', 'type_evenement', 'date_evenement',
     'heure_evenement', 'nb_convives', 'lieu_prestation', 'budget_estime',
-    'url_dossier_drive', 'message_original'
+    'url_dossier_drive', 'message_original', 'facturation'
   ];
   const updates = {};
   fillIfMissing.forEach(function(key) {
@@ -1897,6 +1918,8 @@ function writeMakeFollowup(sheet, headers, rowIndex, fields, result, options) {
   const skippedBusinessChanges = {};
   headers.forEach(function(h, i) {
     const key = canonicalKey(h);
+    // La facturation est tenue à la main dans le dashboard, jamais par Make.
+    if (key === 'facturation') return;
     // Un suivi enrichit une fiche : une valeur absente de l'email ne doit
     // jamais effacer une information métier déjà connue.
     if (fields[key] === undefined || fields[key] === null || String(fields[key]).trim() === '') return;
@@ -1978,6 +2001,13 @@ function sanitizeFields(rawFields, isUpdate) {
 
   if (clean.statut !== undefined && ALLOWED_STATUSES.indexOf(String(clean.statut)) === -1) {
     throw new Error("Statut invalide : " + clean.statut);
+  }
+
+  if (clean.facturation !== undefined) {
+    clean.facturation = String(clean.facturation === null ? '' : clean.facturation).trim();
+    if (ALLOWED_BILLING_STATES.indexOf(clean.facturation) === -1) {
+      throw new Error("Facturation invalide : " + clean.facturation);
+    }
   }
 
   if (clean.canal !== undefined) {
@@ -2406,7 +2436,8 @@ function mergeManualDemandRow(sheet, headers, rowIndex, incoming) {
     dernier_message_client: true,
     nb_relances_client: true,
     relance_a_traiter: true,
-    en_attente_reponse_depuis: true
+    en_attente_reponse_depuis: true,
+    facturation: true
   };
 
   headers.forEach(function(h, i) {
