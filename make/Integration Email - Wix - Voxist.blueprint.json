@@ -1998,7 +1998,7 @@
                                 ]
                             },
                             "mapper": {
-                                "model": "gpt-5-mini",
+                                "model": "gpt-6.1-terra",
                                 "select": "chat",
                                 "messages": [
                                     {
@@ -5059,7 +5059,7 @@
                                                 ]
                                             },
                                             "mapper": {
-                                                "model": "gpt-5-mini",
+                                                "model": "gpt-6.1-terra",
                                                 "select": "chat",
                                                 "messages": [
                                                     {
@@ -7440,7 +7440,7 @@
                                             },
                                             "filter": null,
                                             "mapper": {
-                                                "model": "gpt-5-mini",
+                                                "model": "gpt-6.1-terra",
                                                 "select": "chat",
                                                 "messages": [
                                                     {
@@ -8867,7 +8867,7 @@
                                                     },
                                                     "filter": null,
                                                     "mapper": {
-                                                        "model": "gpt-5-mini",
+                                                        "model": "gpt-6.1-terra",
                                                         "select": "chat",
                                                         "messages": [
                                                             {
@@ -13236,7 +13236,7 @@
                                 ]
                             },
                             "mapper": {
-                                "model": "gpt-5-mini",
+                                "model": "gpt-6.1-terra",
                                 "select": "chat",
                                 "messages": [
                                     {
@@ -17690,7 +17690,7 @@
                                                                 ]
                                                             },
                                                             "mapper": {
-                                                                "model": "gpt-5-mini",
+                                                                "model": "gpt-6.1-terra",
                                                                 "select": "chat",
                                                                 "messages": [
                                                                     {
@@ -20065,7 +20065,7 @@
                                                             },
                                                             "filter": null,
                                                             "mapper": {
-                                                                "model": "gpt-5-mini",
+                                                                "model": "gpt-6.1-terra",
                                                                 "select": "chat",
                                                                 "messages": [
                                                                     {
@@ -21492,7 +21492,7 @@
                                                                     },
                                                                     "filter": null,
                                                                     "mapper": {
-                                                                        "model": "gpt-5-mini",
+                                                                        "model": "gpt-6.1-terra",
                                                                         "select": "chat",
                                                                         "messages": [
                                                                             {
